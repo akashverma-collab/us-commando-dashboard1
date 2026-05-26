@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>US Commando Dashboard — Space Matrix</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap');
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --red: #8B1A1A; --red-light: #FEF2F2; --green: #1D9E75; --green-light: #EAF3DE;
+    --blue: #185FA5; --blue-light: #E6F1FB; --amber: #BA7517; --amber-light: #FAEEDA;
+    --gray-50: #F8F7F5; --gray-100: #EFEFED; --gray-200: #D9D8D4; --gray-400: #9A9990;
+    --gray-600: #5C5B57; --gray-900: #1C1C1A; --border: rgba(0,0,0,0.08);
+    --shadow-sm: 0 1px 3px rgba(0,0,0,0.06); --font: 'DM Sans', sans-serif; --mono: 'DM Mono', monospace;
+  }
+  body { font-family: var(--font); background: var(--gray-50); color: var(--gray-900); min-height: 100vh; font-size: 14px; line-height: 1.5; }
+
+  /* HEADER */
+  .header { background: var(--red); padding: 0 24px; display: flex; align-items: center; height: 52px; position: sticky; top: 0; z-index: 100; gap: 0; }
+  .header-logo { display: flex; align-items: center; gap: 10px; padding-right: 18px; border-right: 1px solid rgba(255,255,255,0.2); margin-right: 16px; flex-shrink: 0; }
+  .logo-mark { width: 30px; height: 30px; background: #fff; border-radius: 4px; display: flex; align-items: center; justify-content: center; }
+  .logo-text { font-size: 10px; font-weight: 600; color: rgba(255,255,255,0.9); letter-spacing: 1px; text-transform: uppercase; line-height: 1.3; }
+  .header-title { font-size: 13px; font-weight: 500; color: #fff; flex-shrink: 0; }
+  .header-filters { display: flex; gap: 6px; margin-left: auto; flex-wrap: wrap; align-items: center; }
+  .filter-sel { background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.2); border-radius: 5px; color: #fff; font-family: var(--font); font-size: 11px; padding: 4px 22px 4px 8px; cursor: pointer; outline: none; appearance: none; -webkit-appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='rgba(255,255,255,0.6)'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 7px center; }
+  .filter-sel option { color: #222; background: #fff; }
+
+  /* LAYOUT */
+  .layout { display: flex; height: calc(100vh - 52px); overflow: hidden; }
+  .sidebar { width: 190px; flex-shrink: 0; background: #fff; border-right: 1px solid var(--border); padding: 18px 0; overflow-y: auto; }
+  .sidebar-label { font-size: 10px; font-weight: 600; letter-spacing: 0.8px; text-transform: uppercase; color: var(--gray-400); padding: 0 14px 6px; }
+  .nav-item { display: flex; align-items: center; gap: 9px; padding: 8px 14px; cursor: pointer; font-size: 12px; color: var(--gray-600); border-left: 2px solid transparent; transition: all 0.12s; user-select: none; }
+  .nav-item:hover { background: var(--gray-50); color: var(--gray-900); }
+  .nav-item.active { background: var(--red-light); color: var(--red); border-left-color: var(--red); font-weight: 500; }
+  .nav-icon { width: 15px; height: 15px; flex-shrink: 0; }
+  .nav-divider { height: 1px; background: var(--border); margin: 10px 14px; }
+  .main { flex: 1; overflow-y: auto; padding: 22px 26px; }
+  .section { display: none; }
+  .section.active { display: block; }
+  .page-title { font-size: 17px; font-weight: 500; margin-bottom: 3px; }
+  .page-sub { font-size: 11px; color: var(--gray-400); margin-bottom: 18px; }
+
+  /* TOOLTIP */
+  .info-wrap { position: relative; display: inline-flex; align-items: center; gap: 4px; }
+  .info-btn { width: 14px; height: 14px; border-radius: 50%; background: var(--gray-200); border: none; cursor: pointer; font-size: 9px; font-weight: 700; color: var(--gray-600); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; padding: 0; line-height: 1; }
+  .info-btn:hover { background: var(--gray-400); color: #fff; }
+  .tooltip-box { display: none; position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(-50%); background: var(--gray-900); color: #fff; font-size: 11px; line-height: 1.5; padding: 8px 10px; border-radius: 6px; width: 220px; z-index: 200; box-shadow: 0 4px 12px rgba(0,0,0,0.2); pointer-events: none; }
+  .tooltip-box::before { content: ''; position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); border: 5px solid transparent; border-bottom-color: var(--gray-900); }
+  .info-wrap:hover .tooltip-box, .info-btn:focus + .tooltip-box { display: block; }
+
+  /* METRIC CARDS */
+  .metric-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 18px; }
+  .metric-card { background: #fff; border: 1px solid var(--border); border-radius: 9px; padding: 13px 14px; box-shadow: var(--shadow-sm); }
+  .metric-card.highlight { border-top: 3px solid var(--red); }
+  .metric-card.success { border-top: 3px solid var(--green); }
+  .metric-label { font-size: 10px; color: var(--gray-400); margin-bottom: 5px; font-weight: 500; letter-spacing: 0.2px; text-transform: uppercase; display: flex; align-items: center; gap: 4px; }
+  .metric-value { font-size: 24px; font-weight: 500; color: var(--gray-900); line-height: 1; }
+  .metric-value.red { color: var(--red); }
+  .metric-value.green { color: var(--green); }
+  .metric-sub { font-size: 10px; color: var(--gray-400); margin-top: 3px; }
+
+  /* BUCKET CARDS — clickable */
+  .bucket-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 6px; }
+  .bucket-card { background: #fff; border: 1px solid var(--border); border-radius: 9px; padding: 14px; box-shadow: var(--shadow-sm); cursor: pointer; transition: box-shadow 0.15s, border-color 0.15s; user-select: none; }
+  .bucket-card:hover { box-shadow: 0 4px 14px rgba(0,0,0,0.10); }
+  .bucket-card.prospect { border-left: 4px solid var(--red); }
+  .bucket-card.existing { border-left: 4px solid var(--green); }
+  .bucket-card.breakthrough { border-left: 4px solid var(--blue); }
+  .bucket-card.prospect.selected { background: var(--red-light); border-color: var(--red); }
+  .bucket-card.existing.selected { background: var(--green-light); border-color: var(--green); }
+  .bucket-card.breakthrough.selected { background: var(--blue-light); border-color: var(--blue); }
+  .bucket-hint { font-size: 10px; color: var(--gray-400); margin-bottom: 12px; text-align: center; font-style: italic; }
+  .bucket-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px; }
+  .bucket-name { font-size: 11px; font-weight: 600; }
+  .bucket-pct-badge { font-size: 9px; font-weight: 500; padding: 2px 6px; border-radius: 20px; white-space: nowrap; }
+  .prospect .bucket-pct-badge { background: var(--red-light); color: var(--red); }
+  .existing .bucket-pct-badge { background: var(--green-light); color: var(--green); }
+  .breakthrough .bucket-pct-badge { background: var(--blue-light); color: var(--blue); }
+  .bucket-big-num { font-size: 34px; font-weight: 500; line-height: 1; margin-bottom: 6px; }
+  .prospect .bucket-big-num { color: var(--red); }
+  .existing .bucket-big-num { color: var(--green); }
+  .breakthrough .bucket-big-num { color: var(--blue); }
+  .bucket-meta { font-size: 10px; color: var(--gray-400); margin-bottom: 7px; }
+  .progress-wrap { height: 4px; background: var(--gray-100); border-radius: 3px; overflow: hidden; }
+  .progress-fill { height: 100%; border-radius: 3px; }
+  .prospect .progress-fill { background: var(--red); }
+  .existing .progress-fill { background: var(--green); }
+  .breakthrough .progress-fill { background: var(--blue); }
+  .bucket-pace { display: flex; justify-content: space-between; margin-top: 5px; font-size: 10px; }
+  .bucket-pace-left { color: var(--gray-400); }
+  .bucket-pace-right { font-weight: 500; }
+  .prospect .bucket-pace-right { color: var(--red); }
+  .existing .bucket-pace-right { color: var(--green); }
+  .breakthrough .bucket-pace-right { color: var(--blue); }
+  .filter-active-bar { display: none; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 11px; color: var(--gray-600); }
+  .filter-active-bar.visible { display: flex; }
+  .filter-clear-btn { font-size: 10px; padding: 2px 8px; border-radius: 4px; background: var(--gray-100); border: none; cursor: pointer; color: var(--gray-600); }
+  .filter-clear-btn:hover { background: var(--gray-200); }
+
+  /* CARDS & LAYOUT */
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 18px; }
+  .three-col { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; margin-bottom: 18px; }
+  .card { background: #fff; border: 1px solid var(--border); border-radius: 9px; padding: 14px; box-shadow: var(--shadow-sm); margin-bottom: 18px; }
+  .card:last-child { margin-bottom: 0; }
+  .card-title { font-size: 10px; font-weight: 600; color: var(--gray-400); margin-bottom: 12px; text-transform: uppercase; letter-spacing: 0.5px; }
+
+  /* TABLE */
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 11px; }
+  th { background: var(--gray-50); color: var(--gray-400); text-align: left; padding: 7px 10px; font-weight: 600; font-size: 10px; text-transform: uppercase; letter-spacing: 0.4px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  td { padding: 8px 10px; border-bottom: 1px solid var(--border); color: var(--gray-900); vertical-align: middle; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: var(--gray-50); }
+  tr.hidden-row { display: none; }
+
+  /* BADGES */
+  .badge { display: inline-block; border-radius: 4px; padding: 2px 6px; font-size: 10px; font-weight: 500; white-space: nowrap; }
+  .badge-prospect { background: var(--red-light); color: var(--red); }
+  .badge-existing { background: var(--green-light); color: #27500A; }
+  .badge-breakthrough { background: var(--blue-light); color: #0C447C; }
+  .badge-opp { background: var(--amber-light); color: var(--amber); }
+  .badge-intro { background: var(--gray-100); color: var(--gray-600); }
+  .badge-pres { background: #EEEDFE; color: #534AB7; }
+  .badge-won { background: var(--green-light); color: #27500A; }
+  .badge-cs { background: var(--blue-light); color: #0C447C; }
+  .badge-commando { background: var(--red-light); color: var(--red); }
+
+  /* PIPELINE */
+  .stage-row { display: flex; align-items: center; gap: 8px; margin-bottom: 7px; }
+  .stage-label { font-size: 10px; color: var(--gray-600); width: 100px; flex-shrink: 0; }
+  .stage-track { flex: 1; height: 7px; background: var(--gray-100); border-radius: 4px; overflow: hidden; }
+  .stage-bar { height: 100%; border-radius: 4px; }
+  .stage-val { font-size: 11px; font-weight: 500; width: 50px; text-align: right; font-family: var(--mono); }
+  .stage-pct { font-size: 10px; color: var(--gray-400); width: 30px; text-align: right; }
+  .opp-metric-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin-bottom: 18px; }
+  .opp-metric { background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 11px 12px; box-shadow: var(--shadow-sm); }
+
+  /* DEFINITIONS */
+  .def-card { background: #fff; border: 1px solid var(--border); border-radius: 9px; overflow: hidden; box-shadow: var(--shadow-sm); margin-bottom: 10px; }
+  .def-card-header { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--border); }
+  .def-dot { width: 11px; height: 11px; border-radius: 50%; flex-shrink: 0; }
+  .def-card-title { font-size: 13px; font-weight: 500; flex: 1; }
+  .def-card-badge { font-size: 10px; padding: 2px 7px; border-radius: 20px; font-weight: 500; white-space: nowrap; }
+  .def-card-body { padding: 12px 14px; font-size: 12px; color: var(--gray-600); line-height: 1.7; }
+  .def-card-body strong { color: var(--gray-900); font-weight: 500; }
+  .confirm-row { display: flex; align-items: flex-start; gap: 7px; margin-top: 9px; padding-top: 9px; border-top: 1px dashed var(--border); font-size: 11px; color: var(--amber); }
+  .note-banner { background: var(--amber-light); border-radius: 8px; padding: 11px 13px; font-size: 12px; color: var(--amber); margin-bottom: 14px; line-height: 1.6; }
+  .weight-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+  .weight-item { background: var(--gray-50); border-radius: 6px; padding: 9px 11px; }
+  .weight-stage { font-size: 10px; color: var(--gray-400); margin-bottom: 3px; }
+  .weight-val { font-size: 15px; font-weight: 500; font-family: var(--mono); }
+
+  /* CHARTS */
+  .chart-canvas-wrap { position: relative; }
+  .legend-row { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 9px; font-size: 10px; color: var(--gray-400); }
+  .legend-dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+</style>
+</head>
+<body>
+
+<header class="header">
+  <div class="header-logo">
+    <div class="logo-mark">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><rect x="2" y="2" width="9" height="9" fill="#8B1A1A"/><rect x="13" y="2" width="9" height="9" fill="#8B1A1A" opacity="0.45"/><rect x="2" y="13" width="9" height="9" fill="#8B1A1A" opacity="0.45"/><rect x="13" y="13" width="9" height="9" fill="#8B1A1A"/></svg>
+    </div>
+    <div class="logo-text">Space Matrix</div>
+  </div>
+  <span class="header-title">US Commando Dashboard</span>
+  <div class="header-filters">
+    <select class="filter-sel" onchange="applyHeaderFilter()">
+      <option>FY 2026</option><option>H1 2026</option><option>H2 2026</option><option>FY 2025</option>
+    </select>
+    <select class="filter-sel" onchange="applyHeaderFilter()">
+      <option>All event types</option><option>CoreNet Global USA</option><option>ERS CoreNet Event</option><option>Avuity x Space Matrix</option><option>US Commando Trip</option>
+    </select>
+    <select class="filter-sel" id="leadSourceFilter" onchange="applyHeaderFilter()">
+      <option value="">All lead sources</option>
+      <option value="US Commando">US Commando</option>
+      <option value="Client Success">Client Success</option>
+    </select>
+    <select class="filter-sel" onchange="applyHeaderFilter()">
+      <option>Meeting status: All</option><option>Completed</option><option>To do</option>
+    </select>
+    <select class="filter-sel" onchange="applyHeaderFilter()">
+      <option>All locations</option><option>New York</option><option>San Francisco</option><option>Chicago</option><option>Boston</option>
+    </select>
+  </div>
+</header>
+
+<div class="layout">
+  <nav class="sidebar">
+    <div class="sidebar-label">Dashboard</div>
+    <div class="nav-item active" onclick="switchSection('overview')">
+      <svg class="nav-icon" viewBox="0 0 16 16" fill="none"><rect x="1" y="1" width="6" height="6" rx="1" stroke="currentColor" stroke-width="1.3"/><rect x="9" y="1" width="6" height="6" rx="1" stroke="currentColor" stroke-width="1.3"/><rect x="1" y="9" width="6" height="6" rx="1" stroke="currentColor" stroke-width="1.3"/><rect x="9" y="9" width="6" height="6" rx="1" stroke="currentColor" stroke-width="1.3"/></svg>
+      Overview
+    </div>
+    <div class="nav-item" onclick="switchSection('kpis')">
+      <svg class="nav-icon" viewBox="0 0 16 16" fill="none"><polyline points="1,12 5,7 8,9 11,4 15,6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      KPIs &amp; Meetings
+    </div>
+    <div class="nav-item" onclick="switchSection('pipeline')">
+      <svg class="nav-icon" viewBox="0 0 16 16" fill="none"><path d="M2 13h2V7H2v6zm3 0h2V4H5v9zm3 0h2V9H8v4zm3 0h2V2h-2v11z" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></svg>
+      Pipeline &amp; Opps
+    </div>
+    <div class="nav-divider"></div>
+    <div class="sidebar-label">Reference</div>
+    <div class="nav-item" onclick="switchSection('definitions')">
+      <svg class="nav-icon" viewBox="0 0 16 16" fill="none"><path d="M3 2h7l3 3v9H3V2z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M10 2v3h3" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><line x1="5" y1="7" x2="11" y2="7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><line x1="5" y1="9.5" x2="11" y2="9.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+      Definitions
+    </div>
+  </nav>
+
+  <main class="main">
+
+    <!-- ============ OVERVIEW ============ -->
+    <div class="section active" id="sec-overview">
+      <div class="page-title">Overview</div>
+      <div class="page-sub">Year-to-date summary · FY 2026 · All event types</div>
+
+      <!-- Metric cards with tooltips -->
+      <div class="metric-grid">
+        <div class="metric-card">
+          <div class="metric-label">
+            Organisations
+            <span class="info-wrap">
+              <button class="info-btn" aria-label="Definition for Organisations">i</button>
+              <span class="tooltip-box">Unique companies or client entities engaged at least once during the selected period. Each org is counted once regardless of number of contacts or meetings.</span>
+            </span>
+          </div>
+          <div class="metric-value">125</div>
+          <div class="metric-sub">unique companies YTD</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">
+            Contacts
+            <span class="info-wrap">
+              <button class="info-btn" aria-label="Definition for Contacts">i</button>
+              <span class="tooltip-box">Individual people met across all organisations. One organisation may have multiple contacts. Sourced from Pipedrive People records tagged with US Commando engagement.</span>
+            </span>
+          </div>
+          <div class="metric-value">132</div>
+          <div class="metric-sub">individuals met</div>
+        </div>
+        <div class="metric-card highlight">
+          <div class="metric-label">
+            Target Achieved
+            <span class="info-wrap">
+              <button class="info-btn" aria-label="Definition for Target Achieved">i</button>
+              <span class="tooltip-box">Total meetings completed against the weekly target of 25 per trip/week (60% Prospect + 20% Existing + 20% Breakthrough). Calculated as: actual meetings ÷ target meetings × 100.</span>
+            </span>
+          </div>
+          <div class="metric-value red">120</div>
+          <div class="metric-sub">of 125 target · 96%</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-label">
+            Opportunities
+            <span class="info-wrap">
+              <button class="info-btn" aria-label="Definition for Opportunities">i</button>
+              <span class="tooltip-box">Active deals in Pipedrive labelled with the US Commando tag, at any pipeline stage from Early Lead to Signed/Won.</span>
+            </span>
+          </div>
+          <div class="metric-value">12</div>
+          <div class="metric-sub">active deals</div>
+        </div>
+        <div class="metric-card success">
+          <div class="metric-label">
+            Lead Source Split
+            <span class="info-wrap">
+              <button class="info-btn" aria-label="Definition for Lead Source Split">i</button>
+              <span class="tooltip-box">Ratio of leads attributed to US Commando vs Client Success team, tracked via the Pipedrive 'Lead Generated by' dropdown field.</span>
+            </span>
+          </div>
+          <div class="metric-value green">68%</div>
+          <div class="metric-sub">US Commando generated</div>
+        </div>
+      </div>
+
+      <!-- Bucket cards — clickable to filter table -->
+      <p class="bucket-hint">Click a bucket card to filter the meeting list below</p>
+      <div class="bucket-grid">
+        <div class="bucket-card prospect" id="bucket-prospect" onclick="toggleBucketFilter('prospect')" role="button" tabindex="0" aria-pressed="false">
+          <div class="bucket-header"><span class="bucket-name">Prospect (PD pipeline)</span><span class="bucket-pct-badge">60% · 15/wk</span></div>
+          <div class="bucket-big-num">75</div>
+          <div class="bucket-meta">Early lead, Lead, Pitching, Lost &lt;12 mths · Pipedrive</div>
+          <div class="progress-wrap"><div class="progress-fill" style="width:95%"></div></div>
+          <div class="bucket-pace"><span class="bucket-pace-left">Weekly avg</span><span class="bucket-pace-right">14.2 / 15</span></div>
+        </div>
+        <div class="bucket-card existing" id="bucket-existing" onclick="toggleBucketFilter('existing')" role="button" tabindex="0" aria-pressed="false">
+          <div class="bucket-header"><span class="bucket-name">Existing clients</span><span class="bucket-pct-badge">20% · 5/wk</span></div>
+          <div class="bucket-big-num">28</div>
+          <div class="bucket-meta">Won within 2 yrs · Not in Prospect · Pipedrive</div>
+          <div class="progress-wrap"><div class="progress-fill" style="width:96%"></div></div>
+          <div class="bucket-pace"><span class="bucket-pace-left">Weekly avg</span><span class="bucket-pace-right">4.8 / 5</span></div>
+        </div>
+        <div class="bucket-card breakthrough" id="bucket-breakthrough" onclick="toggleBucketFilter('breakthrough')" role="button" tabindex="0" aria-pressed="false">
+          <div class="bucket-header"><span class="bucket-name">Breakthrough / Moonshot</span><span class="bucket-pct-badge">20% · 5/wk</span></div>
+          <div class="bucket-big-num">22</div>
+          <div class="bucket-meta">Won 3+ yrs ago / never engaged / lost · Partial PD</div>
+          <div class="progress-wrap"><div class="progress-fill" style="width:82%"></div></div>
+          <div class="bucket-pace"><span class="bucket-pace-left">Weekly avg</span><span class="bucket-pace-right">4.1 / 5</span></div>
+        </div>
+      </div>
+
+      <!-- Active filter bar -->
+      <div class="filter-active-bar" id="filterBar">
+        <span id="filterBarText"></span>
+        <button class="filter-clear-btn" onclick="clearBucketFilter()">✕ Clear filter</button>
+      </div>
+
+      <!-- Detail table -->
+      <div class="card">
+        <div class="card-title">Meeting details</div>
+        <div class="table-wrap">
+          <table id="meetingTable">
+            <thead>
+              <tr>
+                <th>Client org</th>
+                <th>Industry</th>
+                <th>Event type</th>
+                <th>Bucket</th>
+                <th>Lead source</th>
+                <th>Meeting type</th>
+                <th>Status</th>
+                <th>Last meeting</th>
+                <th>Next proposed</th>
+                <th>Stage</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr data-bucket="prospect">
+                <td>Uber Technologies</td><td>Technology</td><td>US Commando Trip 1</td>
+                <td><span class="badge badge-prospect">Prospect</span></td>
+                <td><span class="badge badge-commando">US Commando</span></td>
+                <td><span class="badge badge-intro">Intro</span></td>
+                <td>Completed</td><td>Jan 2026</td><td>May 2026</td><td>Lead</td>
+              </tr>
+              <tr data-bucket="existing">
+                <td>Microsoft</td><td>Technology</td><td>CoreNet Global USA</td>
+                <td><span class="badge badge-existing">Existing</span></td>
+                <td><span class="badge badge-cs">Client Success</span></td>
+                <td><span class="badge badge-pres">Presentation</span></td>
+                <td>Completed</td><td>Feb 2026</td><td>Jun 2026</td><td>Pitch</td>
+              </tr>
+              <tr data-bucket="breakthrough">
+                <td>Salesforce</td><td>Technology</td><td>Avuity x Space Matrix</td>
+                <td><span class="badge badge-breakthrough">Breakthrough</span></td>
+                <td><span class="badge badge-commando">US Commando</span></td>
+                <td><span class="badge badge-intro">Intro</span></td>
+                <td>Completed</td><td>Mar 2026</td><td>Jul 2026</td><td>Early lead</td>
+              </tr>
+              <tr data-bucket="prospect">
+                <td>Amazon Web Services</td><td>Technology</td><td>ERS CoreNet Event</td>
+                <td><span class="badge badge-prospect">Prospect</span></td>
+                <td><span class="badge badge-commando">US Commando</span></td>
+                <td><span class="badge badge-opp">Opportunity</span></td>
+                <td>Completed</td><td>Apr 2026</td><td>Aug 2026</td><td>Hot lead</td>
+              </tr>
+              <tr data-bucket="existing">
+                <td>Goldman Sachs</td><td>Financial Services</td><td>US Commando Trip 2</td>
+                <td><span class="badge badge-existing">Existing</span></td>
+                <td><span class="badge badge-cs">Client Success</span></td>
+                <td><span class="badge badge-pres">Presentation</span></td>
+                <td>Completed</td><td>Apr 2026</td><td>Sep 2026</td><td>Pitch (High)</td>
+              </tr>
+              <tr data-bucket="breakthrough">
+                <td>Fidelity Investments</td><td>Financial Services</td><td>CoreNet Global USA</td>
+                <td><span class="badge badge-breakthrough">Breakthrough</span></td>
+                <td><span class="badge badge-commando">US Commando</span></td>
+                <td><span class="badge badge-intro">Intro</span></td>
+                <td>To do</td><td>Mar 2026</td><td>Aug 2026</td><td>Early lead</td>
+              </tr>
+              <tr data-bucket="prospect">
+                <td>Twilio</td><td>Technology</td><td>US Commando Trip 1</td>
+                <td><span class="badge badge-prospect">Prospect</span></td>
+                <td><span class="badge badge-commando">US Commando</span></td>
+                <td><span class="badge badge-pres">Presentation</span></td>
+                <td>To do</td><td>Jan 2026</td><td>Jun 2026</td><td>Pitch (Med)</td>
+              </tr>
+              <tr data-bucket="existing">
+                <td>JPMorgan Chase</td><td>Financial Services</td><td>ERS CoreNet Event</td>
+                <td><span class="badge badge-existing">Existing</span></td>
+                <td><span class="badge badge-cs">Client Success</span></td>
+                <td><span class="badge badge-pres">Presentation</span></td>
+                <td>Completed</td><td>May 2026</td><td>Sep 2026</td><td>Signed/Won</td>
+              </tr>
+              <tr data-bucket="breakthrough">
+                <td>Dell Technologies</td><td>Technology</td><td>Avuity x Space Matrix</td>
+                <td><span class="badge badge-breakthrough">Breakthrough</span></td>
+                <td><span class="badge badge-commando">US Commando</span></td>
+                <td><span class="badge badge-intro">Intro</span></td>
+                <td>To do</td><td>—</td><td>Jul 2026</td><td>Early lead</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ KPIs ============ -->
+    <div class="section" id="sec-kpis">
+      <div class="page-title">KPIs &amp; Meetings</div>
+      <div class="page-sub">Meeting pace, type breakdown, lead source split, and per-trip outcomes</div>
+
+      <div class="two-col">
+        <div class="card" style="margin-bottom:0">
+          <div class="card-title">Meetings by type (YTD)</div>
+          <div class="chart-canvas-wrap" style="height:180px"><canvas id="chartMtgType"></canvas></div>
+          <div class="legend-row">
+            <span style="display:flex;align-items:center;gap:4px"><span class="legend-dot" style="background:#888780"></span>Intro (48)</span>
+            <span style="display:flex;align-items:center;gap:4px"><span class="legend-dot" style="background:#8B1A1A"></span>Presentation (32)</span>
+            <span style="display:flex;align-items:center;gap:4px"><span class="legend-dot" style="background:#1D9E75"></span>Opportunity (16)</span>
+          </div>
+        </div>
+        <div class="card" style="margin-bottom:0">
+          <div class="card-title">Weekly pace vs target (25/wk)</div>
+          <div class="chart-canvas-wrap" style="height:180px"><canvas id="chartWeekly"></canvas></div>
+          <div class="legend-row">
+            <span style="display:flex;align-items:center;gap:4px"><span class="legend-dot" style="background:#8B1A1A"></span>Actual</span>
+            <span style="display:flex;align-items:center;gap:4px"><span style="width:18px;height:2px;border-top:2px dashed #9A9990;display:inline-block;margin-bottom:1px"></span>Target</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- PIE CHARTS row -->
+      <div class="three-col" style="margin-top:0">
+        <div class="card" style="margin-bottom:0">
+          <div class="card-title">Meetings by bucket</div>
+          <div class="chart-canvas-wrap" style="height:160px"><canvas id="chartBucketPie"></canvas></div>
+          <div class="legend-row" style="justify-content:center">
+            <span style="display:flex;align-items:center;gap:4px"><span class="legend-dot" style="background:#8B1A1A"></span>Prospect 60%</span>
+            <span style="display:flex;align-items:center;gap:4px"><span class="legend-dot" style="background:#1D9E75"></span>Existing 22%</span>
+            <span style="display:flex;align-items:center;gap:4px"><span class="legend-dot" style="background:#185FA5"></span>Breakthrough 18%</span>
+          </div>
+        </div>
+        <div class="card" style="margin-bottom:0">
+          <div class="card-title">Lead source split</div>
+          <div class="chart-canvas-wrap" style="height:160px"><canvas id="chartLeadSource"></canvas></div>
+          <div class="legend-row" style="justify-content:center">
+            <span style="display:flex;align-items:center;gap:4px"><span class="legend-dot" style="background:#8B1A1A"></span>US Commando 68%</span>
+            <span style="display:flex;align-items:center;gap:4px"><span class="legend-dot" style="background:#185FA5"></span>Client Success 32%</span>
+          </div>
+        </div>
+        <div class="card" style="margin-bottom:0">
+          <div class="card-title">Meetings by industry</div>
+          <div class="chart-canvas-wrap" style="height:160px"><canvas id="chartIndustryPie"></canvas></div>
+          <div class="legend-row" style="justify-content:center">
+            <span style="display:flex;align-items:center;gap:4px"><span class="legend-dot" style="background:#8B1A1A"></span>Technology</span>
+            <span style="display:flex;align-items:center;gap:4px"><span class="legend-dot" style="background:#185FA5"></span>Finance</span>
+            <span style="display:flex;align-items:center;gap:4px"><span class="legend-dot" style="background:#1D9E75"></span>Real Estate</span>
+            <span style="display:flex;align-items:center;gap:4px"><span class="legend-dot" style="background:#BA7517"></span>Other</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:18px">
+        <div class="card-title">Per-trip outcome summary</div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Trip / event</th><th>Orgs</th><th>Contacts</th><th>Prospect</th><th>Existing</th><th>Breakthrough</th><th>Opportunities</th><th>Target met</th></tr></thead>
+            <tbody>
+              <tr><td>New York Trip 1</td><td>15</td><td>23</td><td>09</td><td>00</td><td>06</td><td>02</td><td><span class="badge badge-won">15 ✓</span></td></tr>
+              <tr><td>San Francisco Trip</td><td>16</td><td>20</td><td>03</td><td>00</td><td>00</td><td>00</td><td>03</td></tr>
+              <tr><td>CoreNet Global USA</td><td>42</td><td>44</td><td>28</td><td>08</td><td>06</td><td>06</td><td><span class="badge badge-won">42 ✓</span></td></tr>
+              <tr><td>ERS CoreNet Event</td><td>30</td><td>31</td><td>20</td><td>06</td><td>04</td><td>03</td><td><span class="badge badge-won">30 ✓</span></td></tr>
+              <tr><td>Avuity x Space Matrix</td><td>22</td><td>14</td><td>15</td><td>04</td><td>06</td><td>01</td><td><span class="badge badge-won">22 ✓</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ PIPELINE ============ -->
+    <div class="section" id="sec-pipeline">
+      <div class="page-title">Pipeline &amp; Opportunities</div>
+      <div class="page-sub">Weighted GSV / NSV · US Commando label only · Expected sign date basis</div>
+
+      <div class="opp-metric-grid">
+        <div class="opp-metric highlight"><div class="metric-label">Planned GSV</div><div class="metric-value red" style="font-size:18px">$4.50M</div><div class="metric-sub">SGD</div></div>
+        <div class="opp-metric"><div class="metric-label">Actual GSV</div><div class="metric-value" style="font-size:18px">$3.80M</div><div class="metric-sub">SGD · Signed WON</div></div>
+        <div class="opp-metric success"><div class="metric-label">GSV achievement</div><div class="metric-value green" style="font-size:18px">84%</div><div class="metric-sub">Actual / Planned</div></div>
+        <div class="opp-metric highlight"><div class="metric-label">Planned NSV</div><div class="metric-value red" style="font-size:18px">$2.00M</div><div class="metric-sub">SGD</div></div>
+        <div class="opp-metric"><div class="metric-label">Actual NSV</div><div class="metric-value" style="font-size:18px">$2.00M</div><div class="metric-sub">SGD · Signed WON</div></div>
+        <div class="opp-metric success"><div class="metric-label">NSV achievement</div><div class="metric-value green" style="font-size:18px">100%</div><div class="metric-sub">Actual / Planned</div></div>
+      </div>
+
+      <div class="two-col">
+        <div class="card" style="margin-bottom:0">
+          <div class="card-title">Weighted GSV by stage (SGD)</div>
+          <div class="stage-row"><span class="stage-label">Signed / Won</span><div class="stage-track"><div class="stage-bar" style="width:100%;background:#1D9E75"></div></div><span class="stage-val">$1.50M</span><span class="stage-pct">100%</span></div>
+          <div class="stage-row"><span class="stage-label">CF High</span><div class="stage-track"><div class="stage-bar" style="width:75%;background:#8B1A1A"></div></div><span class="stage-val">$0.70M</span><span class="stage-pct">90%</span></div>
+          <div class="stage-row"><span class="stage-label">CF Medium</span><div class="stage-track"><div class="stage-bar" style="width:55%;background:#BA7517"></div></div><span class="stage-val">$0.80M</span><span class="stage-pct">50%</span></div>
+          <div class="stage-row"><span class="stage-label">Hot leads</span><div class="stage-track"><div class="stage-bar" style="width:35%;background:#185FA5"></div></div><span class="stage-val">$0.40M</span><span class="stage-pct">30%</span></div>
+          <div class="stage-row"><span class="stage-label">Leads</span><div class="stage-track"><div class="stage-bar" style="width:20%;background:#888780"></div></div><span class="stage-val">$0.20M</span><span class="stage-pct">16%</span></div>
+          <div class="stage-row"><span class="stage-label">Early leads</span><div class="stage-track"><div class="stage-bar" style="width:10%;background:#B4B2A9"></div></div><span class="stage-val">$0.10M</span><span class="stage-pct">16%</span></div>
+        </div>
+        <div class="card" style="margin-bottom:0">
+          <div class="card-title">GSV forecast by stage</div>
+          <div class="chart-canvas-wrap" style="height:190px"><canvas id="chartFunnel"></canvas></div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:18px">
+        <div class="card-title">Opportunity detail table</div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Exp sign mth</th><th>Location</th><th>Client name</th><th>Industry</th><th>Lead source</th><th>GSV (SGD)</th><th>NSV (SGD)</th><th>Wt. GSV</th><th>Stage</th><th>CF</th><th>Area (m²)</th><th>Service type</th></tr></thead>
+            <tbody>
+              <tr><td>Jun 2026</td><td>New York</td><td>Uber Technologies</td><td>Technology</td><td><span class="badge badge-commando">US Commando</span></td><td>$320K</td><td>$280K</td><td>$224K</td><td><span class="badge badge-pres">Pitch High</span></td><td>70%</td><td>4,200</td><td>Interior D&amp;B</td></tr>
+              <tr><td>Aug 2026</td><td>San Francisco</td><td>Salesforce</td><td>Technology</td><td><span class="badge badge-commando">US Commando</span></td><td>$580K</td><td>$510K</td><td>$522K</td><td><span class="badge badge-opp">CF High</span></td><td>90%</td><td>8,500</td><td>Interior Design</td></tr>
+              <tr><td>Sep 2026</td><td>New York</td><td>Goldman Sachs</td><td>Financial Services</td><td><span class="badge badge-cs">Client Success</span></td><td>$1.20M</td><td>$1.05M</td><td>$1.20M</td><td><span class="badge badge-won">Signed/Won</span></td><td>100%</td><td>14,000</td><td>Interior D&amp;B</td></tr>
+              <tr><td>Nov 2026</td><td>Chicago</td><td>Amazon Web Services</td><td>Technology</td><td><span class="badge badge-commando">US Commando</span></td><td>$440K</td><td>$380K</td><td>$132K</td><td><span class="badge badge-intro">Hot lead</span></td><td>30%</td><td>6,200</td><td>Workplace consult</td></tr>
+              <tr><td>Jan 2027</td><td>Boston</td><td>Fidelity Investments</td><td>Financial Services</td><td><span class="badge badge-commando">US Commando</span></td><td>$260K</td><td>$220K</td><td>$42K</td><td><span class="badge badge-intro">Lead</span></td><td>16%</td><td>3,800</td><td>Interior Design</td></tr>
+              <tr><td>Mar 2027</td><td>New York</td><td>JPMorgan Chase</td><td>Financial Services</td><td><span class="badge badge-cs">Client Success</span></td><td>$890K</td><td>$760K</td><td>$890K</td><td><span class="badge badge-won">Signed/Won</span></td><td>100%</td><td>11,200</td><td>Interior D&amp;B</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ============ DEFINITIONS ============ -->
+    <div class="section" id="sec-definitions">
+      <div class="page-title">Definitions &amp; data notes</div>
+      <div class="page-sub">Agreed definitions — please confirm open questions before go-live</div>
+      <div class="note-banner">&#9888; Confirm all bucket definitions, weighted value factors, and the "Breakthrough vs Moonshot" naming question against the Google Sheet before presenting to Jane.</div>
+
+      <div class="def-card">
+        <div class="def-card-header"><div class="def-dot" style="background:#8B1A1A"></div><div class="def-card-title">Prospect (PD pipeline)</div><span class="def-card-badge" style="background:#FEF2F2;color:#8B1A1A">60% · 15 meetings/week</span></div>
+        <div class="def-card-body">Deals in Pipedrive at stages: <strong>Early Lead, Lead, Pitching</strong>, or <strong>Lost within the last 6–12 months</strong>. Qualified by local CS leaders. Not the same as Existing or Breakthrough.<div class="confirm-row">&#9888; <strong>Open question:</strong> Should "Lost within 6 months" be configurable by date filter, or fixed?</div></div>
+      </div>
+      <div class="def-card">
+        <div class="def-card-header"><div class="def-dot" style="background:#1D9E75"></div><div class="def-card-title">Existing clients</div><span class="def-card-badge" style="background:#EAF3DE;color:#27500A">20% · 5 meetings/week</span></div>
+        <div class="def-card-body">Space Matrix clients with work <strong>completed within the last 2 years</strong> from today. Must not appear in Prospect. Qualified by US Commandos.<div class="confirm-row">&#9888; <strong>Open question:</strong> Rolling 2-year window, or fixed to a specific FY range?</div></div>
+      </div>
+      <div class="def-card">
+        <div class="def-card-header"><div class="def-dot" style="background:#185FA5"></div><div class="def-card-title">Breakthrough / Moonshot</div><span class="def-card-badge" style="background:#E6F1FB;color:#0C447C">20% · 5 meetings/week</span></div>
+        <div class="def-card-body">Clients worked with <strong>3+ years ago</strong>, <strong>never engaged</strong>, or where <strong>jobs were lost</strong>. PD tag: <strong>"Moonshot"</strong>. New names added regularly by Commandos.<div class="confirm-row">&#9888; <strong>Naming:</strong> Internal notes say "Moonshot"; client-facing slides say "Breakthrough." Which is correct for the dashboard?</div></div>
+      </div>
+      <div class="def-card">
+        <div class="def-card-header"><div class="def-dot" style="background:#BA7517"></div><div class="def-card-title">Lead source: US Commando vs Client Success</div><span class="def-card-badge" style="background:#FAEEDA;color:#BA7517">New field in Pipedrive</span></div>
+        <div class="def-card-body">A manual <strong>"Lead Generated by US Commando"</strong> dropdown field is being added to Pipedrive to replace the previous ineffective activity tagging. This differentiates leads sourced by the US Commando team from those managed by Client Success.<div class="confirm-row">&#9888; <strong>Action:</strong> Technical team to implement the dropdown. Akash to follow up.</div></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Weighted value factors — confirm against Google Sheet</div>
+        <div class="weight-grid">
+          <div class="weight-item"><div class="weight-stage">Signed / Won</div><div class="weight-val" style="color:#1D9E75">100%</div></div>
+          <div class="weight-item"><div class="weight-stage">CF Closed</div><div class="weight-val" style="color:#8B1A1A">90%</div></div>
+          <div class="weight-item"><div class="weight-stage">Pitch (High)</div><div class="weight-val" style="color:#8B1A1A">70%</div></div>
+          <div class="weight-item"><div class="weight-stage">Pitch (Medium)</div><div class="weight-val" style="color:#BA7517">50%</div></div>
+          <div class="weight-item"><div class="weight-stage">Hot leads</div><div class="weight-val" style="color:#185FA5">30%</div></div>
+          <div class="weight-item"><div class="weight-stage">Leads / Early leads</div><div class="weight-val" style="color:#888780">16%</div></div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:12px">
+        <div class="card-title">Required Pipedrive fields</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;font-size:12px">
+          <div>
+            <div style="font-weight:600;margin-bottom:7px;color:#5C5B57">People</div>
+            <div style="color:#9A9990;line-height:2">Engagement Event · Persona · Business Email · Job Title · LinkedIn Profile URL · City &amp; Country</div>
+          </div>
+          <div>
+            <div style="font-weight:600;margin-bottom:7px;color:#5C5B57">Organisation</div>
+            <div style="color:#9A9990;line-height:2">Industry · Country HQ · LinkedIn Profile · Category (Moonshot / Existing / Prospect) · <strong>Lead Generated by</strong> (new dropdown)</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script>
+// ── NAV ──────────────────────────────────────────────
+function switchSection(id) {
+  var ids = ['overview','kpis','pipeline','definitions'];
+  document.querySelectorAll('.nav-item').forEach(function(el,i){ el.classList.toggle('active', ids[i] === id); });
+  document.querySelectorAll('.section').forEach(function(s){ s.classList.remove('active'); });
+  document.getElementById('sec-' + id).classList.add('active');
+  if (id === 'kpis' && !window.kpiBuilt) buildKpiCharts();
+  if (id === 'pipeline' && !window.pipeBuilt) buildPipelineCharts();
+}
+
+// ── BUCKET FILTER ─────────────────────────────────────
+var activeBucket = null;
+function toggleBucketFilter(bucket) {
+  if (activeBucket === bucket) { clearBucketFilter(); return; }
+  activeBucket = bucket;
+  ['prospect','existing','breakthrough'].forEach(function(b) {
+    var el = document.getElementById('bucket-' + b);
+    el.classList.toggle('selected', b === bucket);
+    el.setAttribute('aria-pressed', b === bucket ? 'true' : 'false');
+  });
+  filterTable();
+  var bar = document.getElementById('filterBar');
+  bar.classList.add('visible');
+  var labels = { prospect: 'Prospect', existing: 'Existing clients', breakthrough: 'Breakthrough / Moonshot' };
+  document.getElementById('filterBarText').textContent = 'Showing: ' + labels[bucket];
+}
+function clearBucketFilter() {
+  activeBucket = null;
+  ['prospect','existing','breakthrough'].forEach(function(b) {
+    var el = document.getElementById('bucket-' + b);
+    el.classList.remove('selected');
+    el.setAttribute('aria-pressed', 'false');
+  });
+  filterTable();
+  document.getElementById('filterBar').classList.remove('visible');
+}
+function filterTable() {
+  var leadSrc = document.getElementById('leadSourceFilter').value;
+  document.querySelectorAll('#meetingTable tbody tr').forEach(function(row) {
+    var bucketMatch = !activeBucket || row.getAttribute('data-bucket') === activeBucket;
+    var leadText = row.cells[4] ? row.cells[4].textContent.trim() : '';
+    var leadMatch = !leadSrc || leadText.indexOf(leadSrc) !== -1;
+    row.classList.toggle('hidden-row', !(bucketMatch && leadMatch));
+  });
+}
+function applyHeaderFilter() { filterTable(); }
+
+// ── KEYBOARD ACCESS for bucket cards ─────────────────
+document.querySelectorAll('.bucket-card').forEach(function(card) {
+  card.addEventListener('keydown', function(e) {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); card.click(); }
+  });
+});
+
+// ── KPI CHARTS ────────────────────────────────────────
+function buildKpiCharts() {
+  window.kpiBuilt = true;
+  new Chart(document.getElementById('chartMtgType'), {
+    type: 'bar',
+    data: { labels: ['Intro','Presentation','Opportunity'], datasets: [{ data: [48,32,16], backgroundColor: ['#888780','#8B1A1A','#1D9E75'], borderWidth: 0, borderRadius: 4 }] },
+    options: { responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}}, scales:{ y:{beginAtZero:true,grid:{color:'rgba(0,0,0,0.05)'},ticks:{font:{size:10}}}, x:{ticks:{font:{size:10}},grid:{display:false}} } }
+  });
+  new Chart(document.getElementById('chartWeekly'), {
+    type: 'line',
+    data: { labels:['W1','W2','W3','W4','W5','W6','W7','W8'], datasets:[
+      { data:[22,26,24,28,25,23,27,21], borderColor:'#8B1A1A', backgroundColor:'rgba(139,26,26,0.07)', tension:0.35, pointRadius:3, pointBackgroundColor:'#8B1A1A', fill:true, borderWidth:2 },
+      { data:[25,25,25,25,25,25,25,25], borderColor:'#9A9990', borderDash:[5,4], pointRadius:0, fill:false, borderWidth:1.5 }
+    ]},
+    options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}}, scales:{ y:{min:15,max:32,grid:{color:'rgba(0,0,0,0.05)'},ticks:{font:{size:10}}}, x:{ticks:{font:{size:10}},grid:{display:false}} } }
+  });
+  // PIE: Meetings by bucket
+  new Chart(document.getElementById('chartBucketPie'), {
+    type: 'doughnut',
+    data: { labels:['Prospect','Existing','Breakthrough'], datasets:[{ data:[75,28,22], backgroundColor:['#8B1A1A','#1D9E75','#185FA5'], borderWidth:2, borderColor:'#fff' }] },
+    options:{ responsive:true, maintainAspectRatio:false, plugins:{ legend:{display:false}, tooltip:{callbacks:{label:function(c){ return c.label+': '+c.raw+' ('+Math.round(c.raw/125*100)+'%)'; }}} }, cutout:'60%' }
+  });
+  // PIE: Lead source
+  new Chart(document.getElementById('chartLeadSource'), {
+    type: 'doughnut',
+    data: { labels:['US Commando','Client Success'], datasets:[{ data:[85,40], backgroundColor:['#8B1A1A','#185FA5'], borderWidth:2, borderColor:'#fff' }] },
+    options:{ responsive:true, maintainAspectRatio:false, plugins:{ legend:{display:false}, tooltip:{callbacks:{label:function(c){ var t=c.dataset.data.reduce(function(a,b){return a+b;},0); return c.label+': '+c.raw+' ('+Math.round(c.raw/t*100)+'%)'; }}} }, cutout:'60%' }
+  });
+  // PIE: Industry
+  new Chart(document.getElementById('chartIndustryPie'), {
+    type: 'doughnut',
+    data: { labels:['Technology','Financial Services','Real Estate','Other'], datasets:[{ data:[55,32,20,18], backgroundColor:['#8B1A1A','#185FA5','#1D9E75','#BA7517'], borderWidth:2, borderColor:'#fff' }] },
+    options:{ responsive:true, maintainAspectRatio:false, plugins:{ legend:{display:false}, tooltip:{callbacks:{label:function(c){ var t=c.dataset.data.reduce(function(a,b){return a+b;},0); return c.label+': '+c.raw+' ('+Math.round(c.raw/t*100)+'%)'; }}} }, cutout:'60%' }
+  });
+}
+
+// ── PIPELINE CHARTS ───────────────────────────────────
+function buildPipelineCharts() {
+  window.pipeBuilt = true;
+  new Chart(document.getElementById('chartFunnel'), {
+    type: 'bar',
+    data: { labels:['Signed','CF High','CF Med','Hot leads','Leads','Early leads'], datasets:[{ data:[1.5,0.7,0.8,0.4,0.2,0.1], backgroundColor:['#1D9E75','#8B1A1A','#BA7517','#185FA5','#888780','#B4B2A9'], borderWidth:0, borderRadius:4 }] },
+    options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false},tooltip:{callbacks:{label:function(c){return '$'+c.parsed.y.toFixed(2)+'M';}}}}, scales:{ y:{beginAtZero:true,grid:{color:'rgba(0,0,0,0.05)'},ticks:{font:{size:10},callback:function(v){return '$'+v+'M';}}}, x:{ticks:{font:{size:9}},grid:{display:false}} } }
+  });
+}
+</script>
+</body>
+</html>
